@@ -24,11 +24,11 @@ export const ShowDestinations = () => {
 					<CardHeader className="">
 						<CardTitle className="text-xl flex flex-row gap-2">
 							<Database className="size-6 text-muted-foreground self-center" />
-							S3 Destinations
+							Backup Destinations
 						</CardTitle>
 						<CardDescription>
-							Add your providers like AWS S3, Cloudflare R2, Wasabi,
-							DigitalOcean Spaces etc.
+							Add your backup destinations: S3 compatible storage (AWS,
+							Cloudflare R2, Wasabi, etc.), SFTP, or FTP servers.
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="space-y-2 py-8 border-t">
@@ -60,6 +60,11 @@ export const ShowDestinations = () => {
 														<div className="flex flex-col gap-1">
 															<span className="text-sm">
 																{index + 1}. {destination.name}
+																<span className="text-xs bg-muted px-1.5 py-0.5 rounded ml-2 font-medium">
+																	{(
+																		destination.destinationType || "s3"
+																	).toUpperCase()}
+																</span>
 															</span>
 															<span className="text-xs text-muted-foreground">
 																Created at:{" "}

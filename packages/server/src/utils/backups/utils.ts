@@ -2,6 +2,7 @@ import { logger } from "@dokploy/server/lib/logger";
 import type { BackupSchedule } from "@dokploy/server/services/backup";
 import type { Destination } from "@dokploy/server/services/destination";
 import { scheduledJobs, scheduleJob } from "node-schedule";
+import { execAsync as execAsyncLocal } from "../process/execAsync";
 import { keepLatestNBackups } from ".";
 import { runComposeBackup } from "./compose";
 import { runMariadbBackup } from "./mariadb";
@@ -75,6 +76,64 @@ export const getS3Credentials = (destination: Destination) => {
 	}
 
 	return rcloneFlags;
+};
+
+const shellEscape = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
+
+export const obscureRclonePassword = async (password: string) => {
+	const { stdout } = await execAsyncLocal(
+		`rclone obscure ${shellEscape(password)}`,
+	);
+	return stdout.trim();
+};
+
+export const getRcloneFlags = (destination: Destination) => {
+	const { destinationType } = destination;
+	switch (destinationType) {
+		case "sftp": {
+			const flags = [
+				`--sftp-host=${shellEscape(destination.host || "")}`,
+				`--sftp-user=${shellEscape(destination.username || "")}`,
+				`--sftp-pass=${shellEscape(destination.password || "")}`,
+				'--sftp-known-hosts-file=""',
+			];
+			if (destination.port) {
+				flags.push(`--sftp-port=${destination.port}`);
+			}
+			return flags;
+		}
+		case "ftp": {
+			const flags = [
+				`--ftp-host=${shellEscape(destination.host || "")}`,
+				`--ftp-user=${shellEscape(destination.username || "")}`,
+				`--ftp-pass=${shellEscape(destination.password || "")}`,
+			];
+			if (destination.port) {
+				flags.push(`--ftp-port=${destination.port}`);
+			}
+			return flags;
+		}
+		default:
+			return getS3Credentials(destination);
+	}
+};
+
+export const getRcloneRemote = (destination: Destination, subpath: string) => {
+	const { destinationType } = destination;
+	switch (destinationType) {
+		case "sftp": {
+			const base = destination.basePath?.replace(/\/+$/, "") || "";
+			return subpath ? `:sftp:${base}/${subpath}` : `:sftp:${base}`;
+		}
+		case "ftp": {
+			const base = destination.basePath?.replace(/\/+$/, "") || "";
+			return subpath ? `:ftp:${base}/${subpath}` : `:ftp:${base}`;
+		}
+		default:
+			return subpath
+				? `:s3:${destination.bucket}/${subpath}`
+				: `:s3:${destination.bucket}`;
+	}
 };
 
 export const getPostgresBackupCommand = (
@@ -255,16 +314,16 @@ export const getBackupCommand = (
 	}
 
 	echo "[$(date)] ✅ backup completed successfully" >> ${logPath};
-	echo "[$(date)] Starting upload to S3..." >> ${logPath};
+	echo "[$(date)] Starting upload to destination..." >> ${logPath};
 
 	# Run the upload command and capture the exit status
 	UPLOAD_OUTPUT=$(${backupCommand} | ${rcloneCommand} 2>&1 >/dev/null) || {
-		echo "[$(date)] ❌ Error: Upload to S3 failed" >> ${logPath};
+		echo "[$(date)] ❌ Error: Upload to destination failed" >> ${logPath};
 		echo "Error: $UPLOAD_OUTPUT" >> ${logPath};
 		exit 1;
 	}
 
-	echo "[$(date)] ✅ Upload to S3 completed successfully" >> ${logPath};
+	echo "[$(date)] ✅ Upload to destination completed successfully" >> ${logPath};
 	echo "Backup done ✅" >> ${logPath};
 	`;
 };

@@ -3,7 +3,10 @@ import {
 	execAsync,
 	execAsyncRemote,
 	findDestinationById,
+	getRcloneFlags,
+	getRcloneRemote,
 	IS_CLOUD,
+	obscureRclonePassword,
 	removeDestinationById,
 	updateDestinationById,
 } from "@dokploy/server";
@@ -25,8 +28,15 @@ export const destinationRouter = createTRPCRouter({
 		.input(apiCreateDestination)
 		.mutation(async ({ input, ctx }) => {
 			try {
+				const data = { ...input };
+				if (
+					(data.destinationType === "sftp" || data.destinationType === "ftp") &&
+					data.password
+				) {
+					data.password = await obscureRclonePassword(data.password);
+				}
 				const result = await createDestintation(
-					input,
+					data,
 					ctx.session.activeOrganizationId,
 				);
 				await audit(ctx, {
@@ -47,25 +57,37 @@ export const destinationRouter = createTRPCRouter({
 	testConnection: withPermission("destination", "create")
 		.input(apiCreateDestination)
 		.mutation(async ({ input }) => {
-			const { secretAccessKey, bucket, region, endpoint, accessKey, provider } =
-				input;
 			try {
-				const rcloneFlags = [
-					`--s3-access-key-id="${accessKey}"`,
-					`--s3-secret-access-key="${secretAccessKey}"`,
-					`--s3-region="${region}"`,
-					`--s3-endpoint="${endpoint}"`,
-					"--s3-no-check-bucket",
-					"--s3-force-path-style",
+				let password = input.password;
+				if (
+					(input.destinationType === "sftp" ||
+						input.destinationType === "ftp") &&
+					password
+				) {
+					password = await obscureRclonePassword(password);
+				}
+				const testDest = {
+					destinationType: input.destinationType || "s3",
+					accessKey: input.accessKey,
+					secretAccessKey: input.secretAccessKey,
+					bucket: input.bucket,
+					region: input.region,
+					endpoint: input.endpoint,
+					provider: input.provider,
+					host: input.host,
+					port: input.port,
+					username: input.username,
+					password,
+					basePath: input.basePath,
+				} as Parameters<typeof getRcloneFlags>[0];
+				const rcloneFlags = getRcloneFlags(testDest);
+				rcloneFlags.push(
 					"--retries 1",
 					"--low-level-retries 1",
 					"--timeout 10s",
 					"--contimeout 5s",
-				];
-				if (provider) {
-					rcloneFlags.unshift(`--s3-provider="${provider}"`);
-				}
-				const rcloneDestination = `:s3:${bucket}`;
+				);
+				const rcloneDestination = getRcloneRemote(testDest, "");
 				const rcloneCommand = `rclone ls ${rcloneFlags.join(" ")} "${rcloneDestination}"`;
 
 				if (IS_CLOUD && !input.serverId) {
@@ -86,7 +108,7 @@ export const destinationRouter = createTRPCRouter({
 					message:
 						error instanceof Error
 							? error?.message
-							: "Error connecting to bucket",
+							: "Error connecting to destination",
 					cause: error,
 				});
 			}
@@ -147,8 +169,15 @@ export const destinationRouter = createTRPCRouter({
 						message: "You are not allowed to update this destination",
 					});
 				}
+				const data = { ...input };
+				if (
+					(data.destinationType === "sftp" || data.destinationType === "ftp") &&
+					data.password
+				) {
+					data.password = await obscureRclonePassword(data.password);
+				}
 				const result = await updateDestinationById(input.destinationId, {
-					...input,
+					...data,
 					organizationId: ctx.session.activeOrganizationId,
 				});
 				await audit(ctx, {
