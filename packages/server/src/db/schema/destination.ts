@@ -61,16 +61,16 @@ const createSchema = createInsertSchema(destinations, {
 export const apiCreateDestination = createSchema
 	.pick({
 		name: true,
-		provider: true,
-		accessKey: true,
-		bucket: true,
-		region: true,
-		endpoint: true,
-		secretAccessKey: true,
 	})
 	.required()
 	.extend({
 		destinationType: z.string().default("s3"),
+		provider: z.string().default(""),
+		accessKey: z.string().default(""),
+		secretAccessKey: z.string().default(""),
+		bucket: z.string().default(""),
+		region: z.string().default(""),
+		endpoint: z.string().default(""),
 		host: z.string().optional(),
 		port: z.number().optional(),
 		username: z.string().optional(),
@@ -92,17 +92,17 @@ export const apiRemoveDestination = createSchema
 export const apiUpdateDestination = createSchema
 	.pick({
 		name: true,
-		accessKey: true,
-		bucket: true,
-		region: true,
-		endpoint: true,
-		secretAccessKey: true,
 		destinationId: true,
-		provider: true,
 	})
 	.required()
 	.extend({
 		destinationType: z.string().default("s3"),
+		provider: z.string().default(""),
+		accessKey: z.string().default(""),
+		secretAccessKey: z.string().default(""),
+		bucket: z.string().default(""),
+		region: z.string().default(""),
+		endpoint: z.string().default(""),
 		host: z.string().optional(),
 		port: z.number().optional(),
 		username: z.string().optional(),

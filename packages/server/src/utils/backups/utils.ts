@@ -63,10 +63,10 @@ export const getS3Credentials = (destination: Destination) => {
 	const { accessKey, secretAccessKey, region, endpoint, provider } =
 		destination;
 	const rcloneFlags = [
-		`--s3-access-key-id="${accessKey}"`,
-		`--s3-secret-access-key="${secretAccessKey}"`,
-		`--s3-region="${region}"`,
-		`--s3-endpoint="${endpoint}"`,
+		`--s3-access-key-id="${accessKey || ""}"`,
+		`--s3-secret-access-key="${secretAccessKey || ""}"`,
+		`--s3-region="${region || ""}"`,
+		`--s3-endpoint="${endpoint || ""}"`,
 		"--s3-no-check-bucket",
 		"--s3-force-path-style",
 	];
@@ -131,8 +131,8 @@ export const getRcloneRemote = (destination: Destination, subpath: string) => {
 		}
 		default:
 			return subpath
-				? `:s3:${destination.bucket}/${subpath}`
-				: `:s3:${destination.bucket}`;
+				? `:s3:${destination.bucket || ""}/${subpath}`
+				: `:s3:${destination.bucket || ""}`;
 	}
 };
 

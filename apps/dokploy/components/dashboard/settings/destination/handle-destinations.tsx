@@ -194,19 +194,24 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 	const onSubmit = async (data: AddDestination) => {
 		await mutateAsync({
 			destinationType: data.destinationType,
-			provider: data.provider || "",
-			accessKey: data.accessKeyId || "",
-			bucket: data.bucket || "",
-			endpoint: data.endpoint || "",
 			name: data.name,
-			region: data.region || "",
-			secretAccessKey: data.secretAccessKey || "",
-			host: data.host,
-			port: data.port,
-			username: data.username,
-			password: data.password,
-			basePath: data.basePath,
 			destinationId: destinationId || "",
+			...(data.destinationType === "s3"
+				? {
+						provider: data.provider || "",
+						accessKey: data.accessKeyId || "",
+						secretAccessKey: data.secretAccessKey || "",
+						bucket: data.bucket || "",
+						region: data.region || "",
+						endpoint: data.endpoint || "",
+					}
+				: {
+						host: data.host,
+						port: data.port,
+						username: data.username,
+						password: data.password,
+						basePath: data.basePath,
+					}),
 		})
 			.then(async () => {
 				toast.success(`Destination ${destinationId ? "Updated" : "Created"}`);
@@ -262,18 +267,23 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 
 		await testConnection({
 			destinationType: destType,
-			provider: form.getValues("provider") || "",
-			accessKey: form.getValues("accessKeyId") || "",
-			bucket: form.getValues("bucket") || "",
-			endpoint: form.getValues("endpoint") || "",
 			name: "Test",
-			region: form.getValues("region") || "",
-			secretAccessKey: form.getValues("secretAccessKey") || "",
-			host: form.getValues("host"),
-			port: form.getValues("port"),
-			username: form.getValues("username"),
-			password: form.getValues("password"),
-			basePath: form.getValues("basePath"),
+			...(destType === "s3"
+				? {
+						provider: form.getValues("provider") || "",
+						accessKey: form.getValues("accessKeyId") || "",
+						secretAccessKey: form.getValues("secretAccessKey") || "",
+						bucket: form.getValues("bucket") || "",
+						region: form.getValues("region") || "",
+						endpoint: form.getValues("endpoint") || "",
+					}
+				: {
+						host: form.getValues("host"),
+						port: form.getValues("port"),
+						username: form.getValues("username"),
+						password: form.getValues("password"),
+						basePath: form.getValues("basePath"),
+					}),
 			serverId,
 		})
 			.then(() => {
